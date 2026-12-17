@@ -6,13 +6,21 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-fun gitCommitCount() = providers.exec {
-    commandLine("git", "rev-list", "--count", "HEAD")
-}.standardOutput.asText.get().trim().toInt()
+fun gitCommitCount(): Int = runCatching {
+    val result = providers.exec {
+        commandLine("git", "rev-list", "--count", "HEAD")
+        isIgnoreExitValue = true
+    }
+    result.standardOutput.asText.get().trim().toIntOrNull()
+}.getOrNull() ?: 1
 
-fun gitShortHash() = providers.exec {
-    commandLine("git", "rev-parse", "--short", "HEAD")
-}.standardOutput.asText.get().trim()
+fun gitShortHash(): String = runCatching {
+    val result = providers.exec {
+        commandLine("git", "rev-parse", "--short", "HEAD")
+        isIgnoreExitValue = true
+    }
+    result.standardOutput.asText.get().trim().ifEmpty { null }
+}.getOrNull() ?: "local"
 
 android {
     namespace = "com.markcs.footyradio"
@@ -39,6 +47,12 @@ android {
     }
 
     signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val kFile = keystoreProperties["KEYSTORE_FILE"] as String? ?: System.getenv("KEYSTORE_FILE")
             val kPass = keystoreProperties["KEYSTORE_PASSWORD"] as String? ?: System.getenv("KEYSTORE_PASSWORD")
@@ -55,6 +69,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debugConfig")
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
